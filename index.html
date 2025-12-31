@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>新年烟花</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden}
+body{background:#0a0a1a;font-family:'Microsoft YaHei',sans-serif}
+canvas{display:block;position:fixed;top:0;left:0}
+#ui{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);text-align:center;z-index:10;width:90%;max-width:400px}
+#countdown{color:#ffd700;text-shadow:0 0 20px #ff6b35;font-weight:bold}
+#countdown .num{font-size:clamp(28px,8vw,60px);display:flex;justify-content:center;gap:clamp(8px,2vw,20px)}
+#countdown .num span{background:rgba(0,0,0,0.6);padding:clamp(6px,1.5vw,10px) clamp(10px,2vw,20px);border-radius:8px;min-width:clamp(50px,12vw,80px)}
+#countdown .label{font-size:clamp(10px,2.5vw,14px);margin-top:5px;display:flex;justify-content:center;gap:clamp(8px,2vw,20px)}
+#countdown .label span{min-width:clamp(50px,12vw,80px)}
+#input-wrap{margin-top:clamp(15px,4vw,30px)}
+#msg{width:100%;max-width:280px;padding:clamp(10px,2.5vw,15px);font-size:clamp(14px,3.5vw,18px);border:2px solid #ffd700;background:rgba(0,0,0,0.5);color:#fff;border-radius:10px;outline:none}
+#start{margin-top:clamp(12px,3vw,20px);padding:clamp(10px,2.5vw,15px) clamp(25px,6vw,40px);font-size:clamp(14px,3.5vw,18px);background:linear-gradient(45deg,#ff6b35,#ffd700);border:none;border-radius:25px;color:#0a0a1a;cursor:pointer;font-weight:bold}
+.hide{display:none!important}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="ui">
+<div id="countdown">
+<div class="num"><span id="d">00</span><span id="h">00</span><span id="m">00</span><span id="s">00</span></div>
+<div class="label"><span>天</span><span>时</span><span>分</span><span>秒</span></div>
+</div>
+<div id="input-wrap">
+<input type="text" id="msg" placeholder="输入新年祝福语..." maxlength="8">
+<br><button id="start">发射烟花</button>
+</div>
+</div>
+<script>
+const canvas=document.getElementById('c'),ctx=canvas.getContext('2d');
+let W,H,isMobile;
+function resize(){
+W=canvas.width=innerWidth;H=canvas.height=innerHeight;
+isMobile=W<768;
+}
+resize();addEventListener('resize',resize);
+
+const colors=['#ff4444','#ffaa00','#ffff44','#44ff44','#44ffff','#ff44ff','#ff6699','#ffffff'];
+let particles=[],rockets=[],textPts=[];
+
+function launch(x,ty,pts){
+rockets.push({
+x:x||W*0.2+Math.random()*W*0.6,
+y:H,
+ty:ty||(isMobile?H*0.25:H*0.2)+Math.random()*H*0.2,
+vy:0,
+color:colors[Math.random()*colors.length|0],
+pts
+});
+}
+
+function explode(x,y,color,pts){
+const size=isMobile?1.2:1.5;
+const count=pts?15:50;
+for(let i=0;i<count;i++){
+const a=i/count*6.28+Math.random()*0.3;
+const sp=(3+Math.random()*5)*size;
+particles.push({x,y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,color,life:70+Math.random()*30,sz:isMobile?2:2.5});
+}
+if(!pts)for(let i=0;i<30;i++){
+const a=Math.random()*6.28;
+const sp=(1+Math.random()*2)*size;
+particles.push({x,y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,color:'#fff',life:40+Math.random()*20,sz:1.5});
+}
+if(pts)pts.forEach(p=>textPts.push({x,y,tx:p.x,ty:p.y,color,t:0}));
+}
+
+function getTextPts(text){
+const off=document.createElement('canvas'),c=off.getContext('2d');
+const fs=isMobile?Math.min(W*0.12,50):Math.min(W/(text.length+1),90);
+off.width=W;off.height=H;
+c.font=`bold ${fs}px Microsoft YaHei`;
+c.textAlign='center';c.textBaseline='middle';
+c.fillText(text,W/2,H/2);
+const d=c.getImageData(0,0,W,H).data,pts=[],gap=isMobile?8:10;
+for(let y=0;y<H;y+=gap)for(let x=0;x<W;x+=gap)if(d[(y*W+x)*4+3]>128)pts.push({x,y});
+return pts;
+}
+
+function launchText(msg){
+const pts=getTextPts(msg);
+const gs=Math.ceil(pts.length/10);
+const groups=[];
+for(let i=0;i<pts.length;i+=gs)groups.push(pts.slice(i,i+gs));
+groups.forEach((g,i)=>{
+setTimeout(()=>{
+const cx=g.reduce((s,p)=>s+p.x,0)/g.length;
+const cy=g.reduce((s,p)=>s+p.y,0)/g.length;
+launch(cx,cy,g);
+},i*150);
+});
+}
+
+const newYear=new Date(2026,0,1);
+function updateCD(){
+let d=Math.max(0,newYear-new Date());
+document.getElementById('d').textContent=String(d/864e5|0).padStart(2,'0');
+document.getElementById('h').textContent=String((d%864e5)/36e5|0).padStart(2,'0');
+document.getElementById('m').textContent=String((d%36e5)/6e4|0).padStart(2,'0');
+document.getElementById('s').textContent=String((d%6e4)/1e3|0).padStart(2,'0');
+}
+updateCD();setInterval(updateCD,1000);
+
+document.getElementById('start').onclick=()=>{
+const msg=document.getElementById('msg').value||'新年快乐';
+document.getElementById('ui').classList.add('hide');
+launchText(msg);
+};
+
+let lastFw=0;
+function loop(t){
+ctx.fillStyle='rgba(10,10,26,0.25)';
+ctx.fillRect(0,0,W,H);
+
+if(t-lastFw>700+Math.random()*500){launch();lastFw=t;}
+
+for(let i=rockets.length-1;i>=0;i--){
+const r=rockets[i];
+if(!r.vy)r.vy=-Math.sqrt(2*0.06*(H-r.ty));
+r.vy+=0.06;r.y+=r.vy;
+ctx.fillStyle=r.color;
+ctx.fillRect(r.x-1,r.y,2,15);
+ctx.beginPath();ctx.arc(r.x,r.y,3,0,6.28);ctx.fillStyle='#fff';ctx.fill();
+if(r.y<=r.ty||r.vy>0){explode(r.x,r.y,r.color,r.pts);rockets.splice(i,1);}
+}
+
+for(let i=particles.length-1;i>=0;i--){
+const p=particles[i];
+p.vy+=0.015;p.vx*=0.985;p.vy*=0.985;
+p.x+=p.vx;p.y+=p.vy;p.life--;
+if(p.life<=0){particles.splice(i,1);continue;}
+ctx.globalAlpha=Math.min(1,p.life/50);
+ctx.fillStyle=p.color;
+ctx.beginPath();ctx.arc(p.x,p.y,p.sz*(p.life/100+0.3),0,6.28);ctx.fill();
+}
+ctx.globalAlpha=1;
+
+for(const p of textPts){
+p.t=Math.min(1,p.t+0.04);
+const ease=1-Math.pow(1-p.t,3);
+p.x=p.x+(p.tx-p.x)*0.08;
+p.y=p.y+(p.ty-p.y)*0.08;
+const flicker=0.7+Math.sin(t*0.01+p.tx)*0.3;
+const sz=(isMobile?3:4)*flicker;
+ctx.globalAlpha=0.9*flicker;
+ctx.fillStyle=p.color;
+ctx.beginPath();ctx.arc(p.x,p.y,sz,0,6.28);ctx.fill();
+ctx.globalAlpha=0.4*flicker;
+ctx.beginPath();ctx.arc(p.x,p.y,sz*1.8,0,6.28);ctx.fill();
+}
+ctx.globalAlpha=1;
+
+requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
